@@ -54,6 +54,7 @@ button:hover{box-shadow:0 0 0 3px #b28e5c}.primary,.choices [aria-pressed=true]{
 @media(max-height:760px) and (min-width:721px){.step button{min-height:56px}.flow{margin:8px 0}.step{padding:12px}.mode{margin:6px 0}.step p{margin:4px 0 8px}}
 #progress{font-weight:600;color:#126259}.step .choices button{border-radius:14px}
 @media(max-width:720px){.mode b{font-size:17px}.mode{gap:5px}.step button{font-size:17px}.step .choices button{font-size:16px}.step p{min-height:0;font-size:14px}.step h1,.step h2{font-size:19px}.step .choices button[aria-pressed=true]:before{content:''}.step .choices button[aria-pressed=true]{outline:2px solid #9d2148;outline-offset:2px}}
+.note{background:#eef6f1;border:1px solid #b7d6c6;border-radius:14px;padding:10px 14px;font-size:16px}
 </style><main><div id="msg" role="alert"></div><div id="app" aria-live="polite">Abriendo registro…</div></main>
 <script>//---------------------------------------------------------------------
 //
@@ -2392,6 +2393,7 @@ function genderTotals(v){
 function home(){
  if(busy)return;
  grouped=false;selected=-1;lastG=null;group=[];e=data.events.at(-1);
+ if(e.finalizada)return draw(head()+'<div class="done" role="status"><div class="seal">✓</div><h1>Sesión finalizada</h1><p>Esta sesión ya no recibe registros. La persona responsable puede iniciar otra desde el ⚙ Panel.</p></div>');
  draw(head()+'<div class="mode"><b>Regístrate en dos pasos</b>'+btn('Registrar grupo','family()','family')+'</div>'+steps()+'<div class="foot">Registro anónimo · Solo se guardan conteos.</div>')
 }
 function single(i){
@@ -2421,7 +2423,7 @@ function leaveGroup(){
  if(!group.length||confirm('¿Salir sin guardar las asistencias del grupo?'))home()
 }
 function family(){
- if(busy)return;
+ if(busy||e.finalizada)return;
  grouped=true;group=[];
  draw(head(true,'leaveGroup()')+'<div class="mode"><b>Registro de grupo</b><small id="progress" role="status">Inclúyete si aún no te registraste.</small></div>'+steps()+
  '<section class="summaryBar"><strong id="total"></strong><button id="clear" onclick="choose(-1)" hidden>Cancelar selección</button><button id="send" class="primary" onclick="submitGroup()" disabled>Confirmar grupo</button><div id="split"></div></section><p id="status" role="status">Cada persona se añade al elegir su edad. Usa + para repetir.</p><div id="people"></div>');
@@ -2458,10 +2460,10 @@ function submitGroup(){
  if(busy||!$('send')||$('send').disabled)return;
  const {a,g,n}=groupCounts();if(n&&sum(g)===n)save(a,g)
 }
-function save(a,g){if(busy||!sum(a)||sum(g)>sum(a))return;
+function save(a,g){if(busy||e.finalizada||!sum(a)||sum(g)>sum(a))return;
  lastG=g.slice();lastG[5]+=sum(a)-sum(g);
  e.generos=genderTotals(e).map((n,i)=>n+lastG[i]);let r={id:uuid(),fecha:new Date().toISOString(),edades:a.slice()};e.records.push(r);e.version=(e.version||0)+1;commit(()=>{draw('<div class="done" role="status"><div class="seal">✓</div><h1>¡Gracias!</h1><p>'+ (sum(a)===1?'1 asistencia registrada':sum(a)+' asistencias registradas')+'</p><div class="actions">'+btn('Deshacer','undo()')+btn('Siguiente persona','home()','primary')+'</div><small>Volvemos al inicio en 5 segundos.</small></div>');timer=setTimeout(home,5000)})}
-function undo(){if(busy||!lastG)return;e.generos=genderTotals(e).map((n,i)=>n-lastG[i]);lastG=null;e.records.pop();e.version++;commit(home)}
+function undo(){if(busy||!lastG||e.finalizada)return;e.generos=genderTotals(e).map((n,i)=>n-lastG[i]);lastG=null;e.records.pop();e.version++;commit(home)}
 function fail(){busy=true;draw('<h1>Registro detenido</h1><p>No se pudo guardar en este navegador o hay otra pestaña en uso. Cierra las otras copias y abre el archivo en un navegador normal con almacenamiento habilitado. Revisa el último registro en el panel.</p>'+btn('Volver a abrir','location.reload()'))}
 function commit(next){if(busy)return;busy=true;clearTimeout(timer);try{let t=db.transaction('app','readwrite'),s=t.objectStore('app'),q=s.get('data');q.onsuccess=()=>{if((q.result?.rev||0)!==rev){t.abort();return}data.rev=++rev;s.put(data,'data')};t.oncomplete=()=>{busy=false;next()};t.onabort=fail}catch{fail()}}
 function eventData(nombre,sede='',aula='',folio=''){return {id:uuid(),folio,nombre,sede,aula,inicio:new Date().toISOString(),records:[]}}
@@ -2484,8 +2486,27 @@ function totals(v){
 }
 function summary(v){const a=totals(v);return {formato:'SECTEI-1',folio:v.folio,sesion:v.id,inicio:v.inicio,revision:v.version||0,generos:Object.fromEntries(genders.map((l,i)=>[l,genderTotals(v)[i]])),edades:Object.fromEntries(ranges.map((l,i)=>[l,a[i]])),total:sum(a)}}
 function panel(j=data.events.length-1){view=data.events[j];const v=view,info=summary(v),a=totals(v),qr=qrcode(0,'M');qr.addData(JSON.stringify(info));qr.make();window.currentQR=qr;
-draw(head(true)+'<h1>Resumen de asistencia</h1><label class="hideprint">Sesión de esta tableta<select onchange="panel(+this.value)">'+data.events.map((x,i)=>'<option value="'+i+'" '+(i===j?'selected':'')+'>'+esc(x.nombre)+' · '+new Date(x.inicio).toLocaleString('es-MX')+(x===e?' · Activa':'')+'</option>').reverse().join('')+'</select></label><div class="box"><h2>'+esc(v.nombre)+'</h2><div>'+[v.folio,v.sede,v.aula].filter(Boolean).map(esc).join(' · ')+'</div><small>Inicio '+new Date(v.inicio).toLocaleString('es-MX')+' · Revisión '+info.revision+'</small><div class="qr"><div><h2>'+info.total+' asistentes</h2>'+labels.map((l,i)=>'<div class="row">'+l+(i===4?'':' años')+'<b>'+a[i]+'</b></div>').join('')+'<h2>Género · Opcional</h2>'+genders.map(g=>'<div class="row">'+g+'<b>'+info.generos[g]+'</b></div>').join('')+'</div><div class="center"><div id="code">'+qr.createSvgTag(6,24)+'</div><small>Escanea para leer el resumen en JSON</small></div></div><div class="actions">'+btn('Guardar QR','exportFile(0)','primary')+btn('Resumen JSON','exportFile(1)')+btn('CSV para Excel','exportFile(2)')+btn('Imprimir','window.print()')+'</div><small>El QR contiene totales separados por edad y género, folio, inicio, sesión y revisión. Usa solo la última revisión de cada sesión. No envía información al CRM.</small></div><details class="box" '+(e.nombre==='Sesión sin configurar'?'open':'')+'><summary><strong>Iniciar otro evento o sesión</strong></summary><p>La sesión anterior quedará en el historial y el conteo comenzará en cero.</p><form id="setup"><div class="fields">'+['Folio del CRM (opcional)','Nombre del evento','Sede','Aula o espacio'].map((l,i)=>'<label>'+l+'<input '+(i?'required ':'')+'maxlength="'+(i?80:48)+'" '+(i?'':'pattern="[a-zA-Z0-9_\\x2D]+"')+'></label>').join('')+'</div><button class="primary">Iniciar y volver al registro</button></form></details><p class="foot">Los datos se guardan en este navegador. Exporta antes de cambiar de equipo, mover el archivo o borrar datos. El panel se cierra tras 2 minutos de inactividad.</p>');
+draw(head(true)+'<h1>Resumen de asistencia</h1><label class="hideprint">Sesión de esta tableta<select onchange="panel(+this.value)">'+data.events.map((x,i)=>'<option value="'+i+'" '+(i===j?'selected':'')+'>'+esc(x.nombre)+' · '+new Date(x.inicio).toLocaleString('es-MX')+(x.finalizada?' · Finalizada':x===e?' · Activa':'')+'</option>').reverse().join('')+'</select></label><div class="box"><h2>'+esc(v.nombre)+'</h2><div>'+[v.folio,v.sede,v.aula].filter(Boolean).map(esc).join(' · ')+'</div><small>Inicio '+new Date(v.inicio).toLocaleString('es-MX')+' · Revisión '+info.revision+'</small>'+sessionState(v,j)+'<div class="qr"><div><h2>'+info.total+' asistentes</h2>'+labels.map((l,i)=>'<div class="row">'+l+(i===4?'':' años')+'<b>'+a[i]+'</b></div>').join('')+'<h2>Género · Opcional</h2>'+genders.map(g=>'<div class="row">'+g+'<b>'+info.generos[g]+'</b></div>').join('')+'</div><div class="center"><div id="code">'+qr.createSvgTag(6,24)+'</div><small>Escanea para leer el resumen en JSON</small></div></div><div class="actions">'+btn('Guardar QR','exportFile(0)',v.finalizada?'primary':'')+btn('Resumen JSON','exportFile(1)')+btn('CSV para Excel','exportFile(2)')+btn('Imprimir','window.print()')+'</div><small>El QR contiene totales separados por edad y género, folio, inicio, sesión y revisión. Usa solo la última revisión de cada sesión. Si la tableta no tiene internet, importa este QR en el CRM.</small></div><details class="box" '+(e.nombre==='Sesión sin configurar'||e.finalizada?'open':'')+'><summary><strong>Iniciar otro evento o sesión</strong></summary><p>La sesión anterior quedará en el historial y el conteo comenzará en cero.</p><form id="setup"><div class="fields">'+['Folio del CRM (opcional)','Nombre del evento','Sede','Aula o espacio'].map((l,i)=>'<label>'+l+'<input '+(i?'required ':'')+'maxlength="'+(i?80:48)+'" '+(i?'':'pattern="[a-zA-Z0-9_\\x2D]+"')+'></label>').join('')+'</div><button class="primary">Iniciar y volver al registro</button></form></details><p class="foot">Los datos se guardan en este navegador. Exporta antes de cambiar de equipo, mover el archivo o borrar datos. El panel se cierra tras 2 minutos de inactividad.</p>');
 $('setup').onsubmit=ev=>{ev.preventDefault();if(busy)return;const [f,n,s,r]=Array.from(ev.target.querySelectorAll('input'),x=>x.value.trim());if(!n||!s||!r)return $('msg').textContent='Completa nombre, sede y aula.';data.events.push(eventData(n,s,r,f));commit(home)};idle()}
+function sessionState(v,j){
+ if(!v.finalizada)return '<div class="actions">'+btn('Finalizar sesión','finishAsk('+j+')','primary')+'</div>';
+ return '<p class="note" role="status">✓ Sesión finalizada el '+new Date(v.finalizada).toLocaleString('es-MX')+'. <strong>Envío al CRM pendiente:</strong> el envío directo aún no está disponible. Guarda el QR e impórtalo en el evento del CRM.</p>'
+}
+function finishAsk(j){
+ if(busy)return;
+ const v=data.events[j],n=sum(totals(v));
+ if(v.finalizada)return panel(j);
+ draw(head(true,'panel('+j+')')+'<div class="box"><h1>Finalizar sesión</h1><p>Se van a enviar al CRM los datos generados durante este evento: <strong>'+esc(v.nombre)+'</strong>'+(v.folio?' · folio '+esc(v.folio):'')+' · '+n+(n===1?' asistente':' asistentes')+'.</p>'+(v.folio?'':'<p class="note">Esta sesión no tiene folio del CRM. Al importarla tendrás que elegir el evento.</p>')+'<p>Después ya no se podrán registrar asistencias en esta sesión. El QR seguirá disponible en el panel.</p><p><strong>¿Deseas continuar?</strong></p><div class="actions">'+btn('Cancelar','panel('+j+')')+btn('Continuar','finish('+j+')','primary')+'</div></div>');
+ idle()
+}
+function finish(j){
+ if(busy)return;
+ const v=data.events[j];
+ if(v.finalizada)return panel(j);
+ // El envío directo al CRM se conectará aquí. Mientras tanto la sesión queda pendiente de envío y se usa el QR.
+ v.finalizada=new Date().toISOString();v.envio={estado:'pendiente'};
+ commit(()=>panel(j))
+}
 app.addEventListener('input',idle);app.addEventListener('pointerdown',()=>{if($('setup'))idle()})
 function exportFile(k){const v=view,o=summary(v);let contents;if(!k){const c=document.createElement('canvas'),qr=window.currentQR,n=qr.getModuleCount();c.width=c.height=(n+8)*12;const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='black';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*12,(y+4)*12,12,12);const a=document.createElement('a');a.download='Asistencia-'+(o.folio||'SECTEI')+'-'+o.sesion.slice(0,8)+'-r'+o.revision+'.png';a.href=c.toDataURL();a.click();return}else if(k===1)contents=JSON.stringify(o,null,2);else contents='\uFEFF'+[['Folio','Sesion','Inicio UTC','Revision',...ranges.map(x=>'Edad '+x),...genders.map(x=>'Género '+x),'Total'],[o.folio,o.sesion,o.inicio,o.revision,...Object.values(o.edades),...Object.values(o.generos),o.total]].map(r=>r.join(',')).join('\r\n');let link=document.createElement('a');link.download='Asistencia-'+(o.folio||'SECTEI')+'-'+o.sesion.slice(0,8)+'-r'+o.revision+['.svg','.json','.csv'][k];link.href=URL.createObjectURL(new Blob([contents],{type:['image/svg+xml','application/json','text/csv;charset=utf-8'][k]}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
 </script></html>
