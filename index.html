@@ -56,7 +56,7 @@ button:hover{box-shadow:0 0 0 3px #b28e5c}.primary,.choices [aria-pressed=true]{
 }
 @media(max-height:760px) and (min-width:721px){.step button{min-height:56px}.flow{margin:8px 0}.step{padding:12px}.mode{margin:6px 0}.step p{margin:4px 0 8px}}
 #progress{font-weight:600;color:#126259}
-#disab{grid-column:1/-1;padding:10px 16px}#disab h1{font-size:clamp(18px,1.9vw,22px)}#disab em{width:28px;height:28px;font-size:16px}#disab p{margin:4px 0 8px;font-size:15px}#disab .choices{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}#dtype{max-width:560px}#dtype{display:block;margin-top:12px;font-size:17px;font-weight:600;color:#75213d}#dtype[hidden]{display:none}#dtype select{display:block;width:100%;margin-top:6px;min-height:54px;font-size:18px;padding:8px 10px;border:2px solid #9d2148;border-radius:12px;background:white;color:#3b2a30}#disab .choices button,#disab .quiet{grid-column:auto;min-height:clamp(46px,6vh,58px);font-size:clamp(17px,1.8vw,20px)}
+#disab{grid-column:1/-1;padding:10px 16px}#disab h1{font-size:clamp(18px,1.9vw,22px)}#disab em{width:28px;height:28px;font-size:16px}#disab p{margin:4px 0 8px;font-size:15px}#disab .choices{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.disrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.disrow h1{margin:0}#dsel{flex:1 1 280px;width:auto;margin:0;min-height:clamp(54px,7vh,66px);font-size:clamp(18px,2vw,22px);font-weight:600;padding:8px 12px;border:2px solid #9d2148;border-radius:14px;background:#fff9fb;color:#7c193c}#dsel.chosen{background:#9d2148;color:#fff}#dsel option{background:#fff;color:#123b38}#disab .choices button,#disab .quiet{grid-column:auto;min-height:clamp(46px,6vh,58px);font-size:clamp(17px,1.8vw,20px)}
 @media(max-width:720px){#disab{padding:8px 10px}#disab .choices{grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}#disab .choices button,#disab .quiet{min-height:44px;font-size:15px}}.step .choices button{border-radius:14px}
 @media(max-width:720px){.mode b{font-size:17px}.mode{gap:5px}.step button{font-size:17px}.step .choices button{font-size:16px}.step p{min-height:0;font-size:14px}.step h1,.step h2{font-size:19px}.step .choices button[aria-pressed=true]:before{content:''}.step .choices button[aria-pressed=true]{outline:2px solid #9d2148;outline-offset:2px}}
 .note{background:#eef6f1;border:1px solid #b7d6c6;border-radius:14px;padding:10px 14px;font-size:16px}
@@ -2369,39 +2369,34 @@ function head(back=false,action='home()'){return '<header><div class="firma"><im
 const genders=['Mujer','Hombre','No binario','Otra identidad','Prefiero no responder','Sin dato'], blanks=()=>genders.map(()=>0);
 const disabs=['Sí','No','Prefiero no responder','Sin dato'],blanksD=()=>disabs.map(()=>0),disText=['Con discapacidad','Sin discapacidad','Discapacidad: prefiere no responder','Discapacidad sin dato'];
 const disTypes=['Física o motriz','Visual','Auditiva','Del habla o lenguaje','Intelectual','Psicosocial','Múltiple (más de una)','Otra','Prefiero no especificar','Sin dato'],blanksT=()=>disTypes.map(()=>0);
-let selected=-1,selD=-1,selT=-1,lastG,lastD,lastT;
+let selected=-1,selD=1,selT=-1,lastG,lastD,lastT;
 const ageText=labels.map((l,i)=>i===4?'Prefiero no indicar':l+' años');
 let grouped=false;
 function steps(){
  const options=grouped?genders:genders.slice(0,5);
- return '<div class="flow"><section class="step current" id="disab" aria-label="Discapacidad"><h1><em>1</em> '+(grouped?'Discapacidad':'¿Tienes alguna discapacidad?')+'</h1><p id="who">'+(grouped?'¿La persona tiene alguna discapacidad?':'Elige una opción para empezar.')+'</p><div class="choices" role="group" aria-label="Discapacidad">'+(grouped?disabs:disabs.slice(0,3)).map((d,i)=>'<button class="'+(!grouped&&i===2?'quiet':'')+'" aria-pressed="false" onclick="chooseD('+i+')">'+d+'</button>').join('')+'</div><label id="dtype" hidden>Tipo de discapacidad<select onchange="chooseT(this.selectedIndex-1)"><option value="">Elige una opción</option>'+disTypes.slice(0,9).map(t=>'<option>'+t+'</option>').join('')+'</select></label></section>'+
- '<fieldset class="step" id="gender" disabled aria-label="Género"><h2><em>2</em> '+(grouped?'Género':'Tu género')+'</h2><p id="ghint">Primero responde la pregunta 1.</p><div class="choices" role="group" aria-label="Género">'+options.map((g,i)=>'<button class="'+(!grouped&&i===4?'quiet':'')+'" aria-pressed="false" onclick="choose('+i+')">'+g+'</button>').join('')+'</div></fieldset>'+
- '<fieldset class="step" id="ages" disabled aria-label="Rango de edad"><h2><em>3</em> '+(grouped?'Edad':'Tu edad')+'</h2><p id="hint" role="status">Primero responde la pregunta 1.</p><div class="grid">'+ageText.map((l,i)=>btn(grouped&&i===4?'Sin indicar':l,'single('+i+')',i===4?'age quiet':'age')).join('')+'</div></fieldset></div>'
+ return '<div class="flow"><section class="step" id="disab" aria-label="Discapacidad"><div class="disrow"><h1 id="dq"><em>1</em> '+(grouped?'¿La persona cuenta con alguna discapacidad?':'¿Cuentas con alguna discapacidad?')+'</h1><select id="dsel" aria-labelledby="dq" aria-describedby="who" onchange="chooseT(this.selectedIndex-1)"><option>No / Selecciona cuál</option>'+disTypes.slice(0,9).map(t=>'<option>'+t+'</option>').join('')+'</select></div><p id="who" role="status">Si no, continúa al paso 2.</p></section>'+
+ '<fieldset class="step current" id="gender" aria-label="Género"><h2><em>2</em> '+(grouped?'Género':'Tu género')+'</h2><p id="ghint">Elige una opción.</p><div class="choices" role="group" aria-label="Género">'+options.map((g,i)=>'<button class="'+(!grouped&&i===4?'quiet':'')+'" aria-pressed="false" onclick="choose('+i+')">'+g+'</button>').join('')+'</div></fieldset>'+
+ '<fieldset class="step" id="ages" disabled aria-label="Rango de edad"><h2><em>3</em> '+(grouped?'Edad':'Tu edad')+'</h2><p id="hint" role="status">Ahora elige el género.</p><div class="grid">'+ageText.map((l,i)=>btn(grouped&&i===4?'Sin indicar':l,'single('+i+')',i===4?'age quiet':'age')).join('')+'</div></fieldset></div>'
 }
-// Orden: 1 discapacidad (y su tipo), 2 género, 3 edad. choose(-1) cancela la persona en curso.
-const disOk=()=>selD>=0&&(selD!==0||selT>=0),started=()=>selD>=0||selected>=0;
+// Orden: 1 discapacidad (opcional: sin tipo elegido cuenta como «No»), 2 género, 3 edad. choose(-1) cancela la persona en curso.
+const disOk=()=>selD>=0&&(selD!==0||selT>=0),started=()=>selT>=0||selected>=0;
 function choose(i){
  if(busy||!$('gender'))return;
  if(i>=0&&!disOk())return;
- selected=i;if(i<0){selD=-1;selT=-1}
+ selected=i;if(i<0){selD=1;selT=-1}
  sync()
 }
-function chooseD(i){
- if(busy||!$('disab'))return;
- selD=i;if(i!==0)selT=-1;sync();
- if(i===0&&selT<0)$('dtype').querySelector('select').focus();else if(selected<0)$('gender').scrollIntoView?.({block:'nearest',behavior:'smooth'})
-}
 function chooseT(t){
- if(busy||selD!==0)return;
- selT=t;sync();if(t>=0&&selected<0)$('gender').scrollIntoView?.({block:'nearest',behavior:'smooth'})
+ if(busy||!$('disab'))return;
+ selT=t;selD=t>=0?0:1;sync();if(t>=0&&selected<0)$('gender').scrollIntoView?.({block:'nearest',behavior:'smooth'})
 }
 function sync(){
  const i=selected,d=selD,ok=disOk(),ready=ok&&i>=0;
- $('disab').className='step '+(ok?'doneStep':'current');
- $('disab').querySelector('em').textContent=ok?'✓':'1';
- document.querySelectorAll('#disab .choices button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===d)));
- $('dtype').hidden=d!==0;$('dtype').querySelector('select').selectedIndex=selT+1;
- if(!grouped)$('who').textContent=d===0&&selT<0?'Elige el tipo en la lista.':'Elige una opción para empezar.';
+ const t=selT>=0;
+ $('disab').className='step'+(t?' doneStep':'');
+ $('disab').querySelector('em').textContent=t?'✓':'1';
+ $('dsel').selectedIndex=selT+1;$('dsel').classList.toggle('chosen',t);
+ $('who').textContent=t?'Elegiste: '+disTypes[selT]+'. Para quitarlo, elige «No / Selecciona cuál».':'Si no, continúa al paso 2.';
  $('gender').disabled=!ok;
  $('gender').className='step'+(!ok?'':i<0?' current':' doneStep');
  $('gender').querySelector('em').textContent=i<0?'2':'✓';
@@ -2434,11 +2429,11 @@ function typeTotals(v){
 }
 function home(){
  if(busy)return;
- grouped=false;selected=-1;selD=-1;selT=-1;lastG=null;lastD=null;lastT=null;group=[];e=data.events.at(-1);
+ grouped=false;selected=-1;selD=1;selT=-1;lastG=null;lastD=null;lastT=null;group=[];e=data.events.at(-1);
  // Si la última sesión ya se finalizó, se abre una nueva vacía y la tableta vuelve a la bienvenida.
  if(e.finalizada){data.events.push(eventData('Sesión sin configurar'));return commit(home)}
  if(sinEvento())return draw(head()+'<div class="mode"><b>¡Bienvenido! Regístrate en 3 pasos</b></div><div class="box done" role="status"><h1>Configura el evento</h1><p>Antes de empezar el registro, la persona responsable debe abrir el ⚙ Panel y llenar «Iniciar nuevo evento o sesión».</p><div class="actions">'+btn('⚙ Ir al panel','login()','primary')+'</div></div><div class="foot">Registro anónimo · Solo se guardan conteos.</div>');
- draw(head()+'<div class="mode"><b>¡Bienvenido! Regístrate en 3 pasos</b>'+btn('Registrar grupo','family()','family')+'</div>'+steps()+'<div class="foot">Registro anónimo · Solo se guardan conteos.</div>')
+ draw(head()+'<div class="mode"><b>¡Bienvenido! Regístrate en 3 pasos</b>'+btn('Registrar grupo','family()','family')+'</div>'+steps()+'<div class="foot">Registro anónimo · Solo se guardan conteos.</div>');sync()
 }
 function single(i){
  if(selected<0||selD<0||(selD===0&&selT<0)||busy||!$('ages')||$('ages').disabled)return;
