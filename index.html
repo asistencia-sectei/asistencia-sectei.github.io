@@ -40,6 +40,8 @@ button:hover{box-shadow:0 0 0 3px #b28e5c}.primary,.choices [aria-pressed=true]{
 .summaryBar{position:sticky;bottom:0;padding:12px 8px;background:#fffdf8;border-top:2px solid #b28e5c;flex-wrap:wrap;z-index:2}
 #send{flex:1;min-height:56px;font-size:19px}
 #people{max-height:32vh;overflow:auto}
+.summaryBar{position:static;margin-top:10px;border:2px solid #b28e5c;border-radius:14px;padding:10px 12px}.plist{font-size:18px;margin:14px 0 6px}
+.toEnd{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:6;min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:#9d2148;color:#fff;font-size:16px;font-weight:650;box-shadow:0 4px 14px #0000003a;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}.toEnd:active{transform:translateX(-50%) scale(.98)}
 #status{font-size:16px;margin:4px 0 10px;color:#574b50}
 #split{font-size:15px;flex-basis:100%;overflow-wrap:anywhere}
 #split:empty{display:none}
@@ -51,7 +53,7 @@ button:hover{box-shadow:0 0 0 3px #b28e5c}.primary,.choices [aria-pressed=true]{
 .step .grid,.step .choices{gap:7px}.step button{min-height:50px;font-size:18px}
 .step .quiet{min-height:44px;font-size:16px}.step em{width:27px;height:27px;font-size:16px}
 .mode{margin:8px 0}.mode .family{padding:6px 9px;font-size:15px}
-.summaryBar{padding:8px 0}.lineItem{padding:7px 3px;font-size:16px}.tools{gap:5px}
+.summaryBar{padding:8px 10px}.lineItem{padding:7px 3px;font-size:16px}.tools{gap:5px}
 #send{font-size:17px;padding:8px}.foot{margin:8px 0}header .firma{max-width:260px}
 }
 @media(max-height:760px) and (min-width:721px){.step button{min-height:56px}.flow{margin:8px 0}.step{padding:12px}.mode{margin:6px 0}.step p{margin:4px 0 8px}}
@@ -2390,13 +2392,16 @@ function chooseT(t){
  if(busy||!$('disab'))return;
  selT=t;selD=t>=0?0:1;sync();if(t>=0&&selected<0)$('gender').scrollIntoView?.({block:'nearest',behavior:'smooth'})
 }
+function whoText(){return selT>=0?'Elegiste: '+disTypes[selT]+'. Para quitarlo, elige «'+$('dsel').options[0].text+'».':grouped?'Si tiene alguna, elige cuál en la lista.':'Si tienes alguna, elige cuál en la lista.'}
+// En grupo, el botón para registrar está al final; mientras no se ve, un aviso abajo indica dónde está.
+function checkEnd(){const b=$('bar'),t=$('toEnd'),s=$('send');if(!b||!t||!s)return;t.textContent='↓ '+s.textContent+' · al final';t.hidden=s.disabled||b.getBoundingClientRect().top<innerHeight-24}
 function sync(){
  const i=selected,d=selD,ok=disOk(),ready=ok&&i>=0;
  const t=selT>=0;
  $('disab').className='step'+(t?' doneStep':'');
  $('disab').querySelector('em').textContent=t?'✓':'1';
  $('dsel').selectedIndex=selT+1;$('dsel').classList.toggle('chosen',t);
- $('who').textContent=t?'Elegiste: '+disTypes[selT]+'. Para quitarlo, elige «'+$('dsel').options[0].text+'».':grouped?'Si tiene alguna, elige cuál en la lista.':'Si tienes alguna, elige cuál en la lista.';
+ $('who').textContent=whoText();
  $('gender').disabled=!ok;
  $('gender').className='step'+(!ok?'':i<0?' current':' doneStep');
  $('gender').querySelector('em').textContent=i<0?'2':'✓';
@@ -2465,7 +2470,7 @@ function family(){
  if(busy||e.finalizada||sinEvento())return;
  grouped=true;group=[];
  draw(head(true,'leaveGroup()')+'<div class="mode"><b>Registro de grupo</b><small id="progress" role="status">Inclúyete si aún no te registraste.</small></div>'+steps()+
- '<section class="summaryBar"><strong id="total"></strong><button id="clear" onclick="choose(-1)" hidden>Cancelar selección</button><button id="send" class="primary" onclick="submitGroup()" disabled>Confirmar grupo</button><div id="split"></div></section><p id="status" role="status">Cada persona se añade al elegir su edad. Usa + para repetir.</p><div id="people"></div>');
+ '<p id="status" role="status">Cada persona se añade al elegir su edad. Usa + para repetir.</p><h2 id="plist" class="plist">Personas en el grupo (0)</h2><div id="people"></div><section class="summaryBar" id="bar"><strong id="total"></strong><button id="clear" onclick="choose(-1)" hidden>Cancelar selección</button><button id="send" class="primary" onclick="submitGroup()" disabled>Confirmar grupo</button><div id="split"></div></section><button id="toEnd" class="toEnd hideprint" hidden onclick="$(\'bar\').scrollIntoView({block:\'end\',behavior:\'smooth\'})"></button>');
  choose(selected)
 }
 function qty(i,d){
@@ -2483,7 +2488,7 @@ function groupCounts(){
 function refreshGroup(){
  const {n,g,d}=groupCounts();
  $('progress').textContent=n?'✓ '+n+(n===1?' persona en el grupo':' personas en el grupo'):'Inclúyete si aún no te registraste.';
- $('who').textContent='Persona '+(n+1)+' · ¿Tiene alguna discapacidad?';
+ $('who').textContent='Persona '+(n+1)+' · '+whoText();$('plist').textContent='Personas en el grupo ('+n+')';
  $('total').textContent=n+(n===1?' persona':' personas');
  $('people').innerHTML=group.map((r,i)=>{
   const age=r.a===4?'Edad sin indicar':ageText[r.a],dis=r.d===0?'Discapacidad: '+disTypes[r.t].toLowerCase():disText[r.d],text=genders[r.g]+', '+dis+', '+age;
@@ -2493,7 +2498,7 @@ function refreshGroup(){
  $('clear').hidden=!started();
  $('send').disabled=!n||started();
  $('send').textContent=started()?(!disOk()?'Falta responder discapacidad':selected<0?'Falta elegir género':'Falta elegir edad'):!n?'Confirmar grupo':'Registrar '+n+(n===1?' persona':' personas');
- idle()
+ checkEnd();idle()
 }
 function submitGroup(){
  if(busy||!$('send')||$('send').disabled)return;
@@ -2589,6 +2594,6 @@ document.addEventListener('click',ev=>{if(!campo(ev.target))fullScreen();keepAwa
 document.addEventListener('visibilitychange',keepAwake);
 document.addEventListener('keydown',keepAwake,true);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-app.addEventListener('input',idle);app.addEventListener('pointerdown',()=>{if($('tabs'))idle()})
+app.addEventListener('input',idle);addEventListener('scroll',checkEnd,{passive:true});addEventListener('resize',checkEnd);app.addEventListener('pointerdown',()=>{if($('tabs'))idle()})
 function exportFile(k){const v=view,o=summary(v);let contents;if(!k){const c=document.createElement('canvas'),qr=window.currentQR,n=qr.getModuleCount();c.width=c.height=(n+8)*12;const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='black';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*12,(y+4)*12,12,12);const a=document.createElement('a');a.download='Asistencia-'+(o.folio||'SECTEI')+'-'+o.sesion.slice(0,8)+'-r'+o.revision+'.png';a.href=c.toDataURL();a.click();return}else if(k===1)contents=JSON.stringify(o,null,2);else contents='\uFEFF'+[['Folio','Sesion','Inicio UTC','Revision',...keysOf(v).map(x=>'Edad '+x),...genders.map(x=>'Género '+x),...disabs.map(x=>'Discapacidad '+x),...disTypes.map(x=>'Tipo de discapacidad '+x),'Total'],[o.folio,o.sesion,o.inicio,o.revision,...Object.values(o.edades),...Object.values(o.generos),...Object.values(o.discapacidad),...Object.values(o.tiposDiscapacidad),o.total]].map(r=>r.join(',')).join('\r\n');let link=document.createElement('a');link.download='Asistencia-'+(o.folio||'SECTEI')+'-'+o.sesion.slice(0,8)+'-r'+o.revision+['.svg','.json','.csv'][k];link.href=URL.createObjectURL(new Blob([contents],{type:['image/svg+xml','application/json','text/csv;charset=utf-8'][k]}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
 </script></html>
