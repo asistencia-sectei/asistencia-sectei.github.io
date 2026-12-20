@@ -2371,43 +2371,48 @@ const ageText=labels.map((l,i)=>i===4?'Prefiero no indicar':l+' años');
 let grouped=false;
 function steps(){
  const options=grouped?genders:genders.slice(0,5);
- return '<div class="flow"><section class="step current" id="gender"><h1><em>1</em> '+(grouped?'Género':'Tu género')+'</h1><p id="who">'+(grouped?'Elige una opción por persona.':'Elige una opción para empezar.')+'</p><div class="choices" role="group" aria-label="Género">'+options.map((g,i)=>'<button class="'+(!grouped&&i===4?'quiet':'')+'" aria-pressed="false" onclick="choose('+i+')">'+g+'</button>').join('')+'</div></section>'+
- '<fieldset class="step" id="disab" disabled aria-label="Discapacidad"><h2><em>2</em> '+(grouped?'Discapacidad':'¿Tienes alguna discapacidad?')+'</h2><p id="dhint">'+(grouped?'¿La persona tiene alguna discapacidad?':'Primero elige el género.')+'</p><div class="choices" role="group" aria-label="Discapacidad">'+(grouped?disabs:disabs.slice(0,3)).map((d,i)=>'<button class="'+(!grouped&&i===2?'quiet':'')+'" aria-pressed="false" onclick="chooseD('+i+')">'+d+'</button>').join('')+'</div><label id="dtype" hidden>Tipo de discapacidad<select onchange="chooseT(this.selectedIndex-1)"><option value="">Elige una opción</option>'+disTypes.slice(0,9).map(t=>'<option>'+t+'</option>').join('')+'</select></label></fieldset>'+
- '<fieldset class="step" id="ages" disabled aria-label="Rango de edad"><h2><em>3</em> '+(grouped?'Edad':'Tu edad')+'</h2><p id="hint" role="status">Primero elige el género.</p><div class="grid">'+ageText.map((l,i)=>btn(grouped&&i===4?'Sin indicar':l,'single('+i+')',i===4?'age quiet':'age')).join('')+'</div></fieldset></div>'
+ return '<div class="flow"><section class="step current" id="disab" aria-label="Discapacidad"><h1><em>1</em> '+(grouped?'Discapacidad':'¿Tienes alguna discapacidad?')+'</h1><p id="who">'+(grouped?'¿La persona tiene alguna discapacidad?':'Elige una opción para empezar.')+'</p><div class="choices" role="group" aria-label="Discapacidad">'+(grouped?disabs:disabs.slice(0,3)).map((d,i)=>'<button class="'+(!grouped&&i===2?'quiet':'')+'" aria-pressed="false" onclick="chooseD('+i+')">'+d+'</button>').join('')+'</div><label id="dtype" hidden>Tipo de discapacidad<select onchange="chooseT(this.selectedIndex-1)"><option value="">Elige una opción</option>'+disTypes.slice(0,9).map(t=>'<option>'+t+'</option>').join('')+'</select></label></section>'+
+ '<fieldset class="step" id="gender" disabled aria-label="Género"><h2><em>2</em> '+(grouped?'Género':'Tu género')+'</h2><p id="ghint">Primero responde la pregunta 1.</p><div class="choices" role="group" aria-label="Género">'+options.map((g,i)=>'<button class="'+(!grouped&&i===4?'quiet':'')+'" aria-pressed="false" onclick="choose('+i+')">'+g+'</button>').join('')+'</div></fieldset>'+
+ '<fieldset class="step" id="ages" disabled aria-label="Rango de edad"><h2><em>3</em> '+(grouped?'Edad':'Tu edad')+'</h2><p id="hint" role="status">Primero responde la pregunta 1.</p><div class="grid">'+ageText.map((l,i)=>btn(grouped&&i===4?'Sin indicar':l,'single('+i+')',i===4?'age quiet':'age')).join('')+'</div></fieldset></div>'
 }
+// Orden: 1 discapacidad (y su tipo), 2 género, 3 edad. choose(-1) cancela la persona en curso.
+const disOk=()=>selD>=0&&(selD!==0||selT>=0),started=()=>selD>=0||selected>=0;
 function choose(i){
  if(busy||!$('gender'))return;
+ if(i>=0&&!disOk())return;
  selected=i;if(i<0){selD=-1;selT=-1}
  sync()
 }
 function chooseD(i){
- if(busy||selected<0||!$('disab')||$('disab').disabled)return;
- selD=i;if(i!==0)selT=-1;sync();if(i===0&&selT<0)$('dtype').querySelector('select').focus()
+ if(busy||!$('disab'))return;
+ selD=i;if(i!==0)selT=-1;sync();
+ if(i===0&&selT<0)$('dtype').querySelector('select').focus();else if(selected<0)$('gender').scrollIntoView?.({block:'nearest',behavior:'smooth'})
 }
 function chooseT(t){
  if(busy||selD!==0)return;
- selT=t;sync()
+ selT=t;sync();if(t>=0&&selected<0)$('gender').scrollIntoView?.({block:'nearest',behavior:'smooth'})
 }
 function sync(){
- const i=selected,d=selD,ready=i>=0&&d>=0&&(d!==0||selT>=0);
- $('gender').className='step '+(i<0?'current':'doneStep');
- $('gender').querySelector('em').textContent=i<0?'1':'✓';
- document.querySelectorAll('#gender .choices button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
- $('disab').disabled=i<0;
- $('disab').className='step'+(i<0?'':!ready?' current':' doneStep');
- $('dtype').hidden=d!==0;$('dtype').querySelector('select').selectedIndex=selT+1;
- $('disab').querySelector('em').textContent=ready?'✓':'2';
+ const i=selected,d=selD,ok=disOk(),ready=ok&&i>=0;
+ $('disab').className='step '+(ok?'doneStep':'current');
+ $('disab').querySelector('em').textContent=ok?'✓':'1';
  document.querySelectorAll('#disab .choices button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===d)));
- if(!grouped)$('dhint').textContent=i<0?'Primero elige el género.':d===0?'Elige el tipo en la lista.':'Elige una opción.';
+ $('dtype').hidden=d!==0;$('dtype').querySelector('select').selectedIndex=selT+1;
+ if(!grouped)$('who').textContent=d===0&&selT<0?'Elige el tipo en la lista.':'Elige una opción para empezar.';
+ $('gender').disabled=!ok;
+ $('gender').className='step'+(!ok?'':i<0?' current':' doneStep');
+ $('gender').querySelector('em').textContent=i<0?'2':'✓';
+ document.querySelectorAll('#gender .choices button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+ $('ghint').textContent=!ok?(d===0?'Primero elige el tipo de discapacidad.':'Primero responde la pregunta 1.'):grouped?'Elige una opción por persona.':'Elige una opción.';
  $('ages').disabled=!ready;
  $('ages').classList.toggle('current',ready);
- $('hint').textContent=i<0?'Primero elige el género.':!ready?(d===0?'Elige el tipo de discapacidad.':'Ahora responde la pregunta 2.'):grouped?'Toca la edad para añadir al grupo.':'Toca tu edad para registrarte.';
+ $('hint').textContent=!ok?$('ghint').textContent:!ready?'Ahora elige el género.':grouped?'Toca la edad para añadir al grupo.':'Toca tu edad para registrarte.';
  if(grouped){
   refreshGroup();
-  if(i>=0)$('status').textContent=ready?'Elige la edad o cancela esta selección.':'Responde la pregunta 2 o cancela esta selección.';
+  if(started())$('status').textContent=ready?'Elige la edad o cancela esta selección.':'Termina las preguntas o cancela esta selección.';
   else $('status').textContent=group.length?'Usa + o − para ajustar la cantidad.':'Cada persona se añade al elegir su edad. Usa + para repetir.';
  }
- else {clearTimeout(timer);if(i>=0)timer=setTimeout(home,30000)}
+ else {clearTimeout(timer);if(started())timer=setTimeout(home,30000)}
 }
 function genderTotals(v){
  const counts=(v.generos||blanks()).slice();
@@ -2428,7 +2433,7 @@ function home(){
  if(busy)return;
  grouped=false;selected=-1;selD=-1;selT=-1;lastG=null;lastD=null;lastT=null;group=[];e=data.events.at(-1);
  if(e.finalizada)return draw(head()+'<div class="done" role="status"><div class="seal">✓</div><h1>Sesión finalizada</h1><p>Esta sesión ya no recibe registros. La persona responsable puede iniciar otra desde el ⚙ Panel.</p></div>');
- draw(head()+'<div class="mode"><b>Regístrate en tres pasos</b>'+btn('Registrar grupo','family()','family')+'</div>'+steps()+'<div class="foot">Registro anónimo · Solo se guardan conteos.</div>')
+ draw(head()+'<div class="mode"><b>¡Bienvenido! Regístrate en 3 pasos</b>'+btn('Registrar grupo','family()','family')+'</div>'+steps()+'<div class="foot">Registro anónimo · Solo se guardan conteos.</div>')
 }
 function single(i){
  if(selected<0||selD<0||(selD===0&&selT<0)||busy||!$('ages')||$('ages').disabled)return;
@@ -2478,16 +2483,16 @@ function groupCounts(){
 function refreshGroup(){
  const {n,g,d}=groupCounts();
  $('progress').textContent=n?'✓ '+n+(n===1?' persona en el grupo':' personas en el grupo'):'Inclúyete si aún no te registraste.';
- $('who').textContent='Persona '+(n+1)+' · Elige una opción.';
+ $('who').textContent='Persona '+(n+1)+' · ¿Tiene alguna discapacidad?';
  $('total').textContent=n+(n===1?' persona':' personas');
  $('people').innerHTML=group.map((r,i)=>{
   const age=r.a===4?'Edad sin indicar':ageText[r.a],dis=r.d===0?'Discapacidad: '+disTypes[r.t].toLowerCase():disText[r.d],text=genders[r.g]+', '+dis+', '+age;
   return '<div class="lineItem"><span>'+genders[r.g]+'<small>'+age+' · '+dis+'</small></span><div class="tools"><button aria-label="Restar una persona, '+text+'" onclick="qty('+i+',-1)">−</button><b>'+r.n+'</b><button aria-label="Sumar una persona, '+text+'" onclick="qty('+i+',1)">+</button></div></div>'
  }).join('');
  $('split').textContent=g.map((x,i)=>x?genders[i]+': '+x:'').concat(d[0]?disText[0]+': '+d[0]:'').filter(Boolean).join(' · ');
- $('clear').hidden=selected<0;
- $('send').disabled=!n||selected>=0;
- $('send').textContent=selected>=0?(selD<0||selD===0&&selT<0?'Falta responder discapacidad':'Falta elegir edad'):!n?'Confirmar grupo':'Registrar '+n+(n===1?' persona':' personas');
+ $('clear').hidden=!started();
+ $('send').disabled=!n||started();
+ $('send').textContent=started()?(!disOk()?'Falta responder discapacidad':selected<0?'Falta elegir género':'Falta elegir edad'):!n?'Confirmar grupo':'Registrar '+n+(n===1?' persona':' personas');
  idle()
 }
 function submitGroup(){
