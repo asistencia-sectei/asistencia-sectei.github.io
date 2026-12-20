@@ -29,7 +29,7 @@ button:hover{box-shadow:0 0 0 3px #b28e5c}.primary,.choices [aria-pressed=true]{
 .step.doneStep em{background:#126259}
 .mode,.summaryBar,.lineItem,.tools{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .mode{margin:12px 0;flex-wrap:wrap}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.tabs button{min-height:56px;font-weight:650}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.tabs.tres{grid-template-columns:repeat(3,1fr)}.tabs button{min-height:56px;font-weight:650}
 .mode b{font-size:clamp(18px,2.6vw,24px)}
 .mode .family{margin:0;padding:9px 16px}
 .lineItem{background:white;border-bottom:1px solid #e2dadd;padding:8px 10px;font-size:17px}
@@ -2537,7 +2537,7 @@ enterNext($('setup'));$('setup').onsubmit=ev=>{ev.preventDefault();if(busy)retur
 view=data.events[j];const v=view,info=summary(v),a=totals(v),qr=qrcode(0,'M');qr.addData(JSON.stringify(info));qr.make();window.currentQR=qr;
 draw(head(true)+tabs+'<h1>Resumen de asistencia</h1><label class="hideprint">Sesión de esta tableta<select onchange="panel(+this.value,\'resumen\')">'+data.events.map((x,i)=>'<option value="'+i+'" '+(i===j?'selected':'')+'>'+esc(x.nombre)+' · '+new Date(x.inicio).toLocaleString('es-MX')+(x.finalizada?' · Finalizada':x===e?' · Activa':'')+'</option>').reverse().join('')+'</select></label><div class="box"><h2>'+esc(v.nombre)+'</h2><div>'+[v.folio,v.sede,v.aula].filter(Boolean).map(esc).join(' · ')+'</div><small>Inicio '+new Date(v.inicio).toLocaleString('es-MX')+' · Revisión '+info.revision+'</small>'+sessionState(v,j)+'<div class="qr"><div><h2>'+info.total+' asistentes</h2>'+keysOf(v).map(nameOf).map((l,i)=>'<div class="row">'+l+(i===4?'':' años')+'<b>'+a[i]+'</b></div>').join('')+'<h2>Género · Opcional</h2>'+genders.map(g=>'<div class="row">'+g+'<b>'+info.generos[g]+'</b></div>').join('')+'<h2>Discapacidad · Opcional</h2>'+disabs.map(d=>'<div class="row">'+d+'<b>'+info.discapacidad[d]+'</b></div>').join('')+(info.discapacidad['Sí']?'<h2>Tipo de discapacidad</h2>'+disTypes.filter(t=>info.tiposDiscapacidad[t]).map(t=>'<div class="row">'+t+'<b>'+info.tiposDiscapacidad[t]+'</b></div>').join(''):'')+'</div><div class="center"><div id="code">'+qr.createSvgTag(6,24)+'</div><small>Escanea para leer el resumen en JSON</small></div></div><div class="actions">'+btn('Guardar QR','exportFile(0)',v.finalizada?'primary':'')+btn('Resumen JSON','exportFile(1)')+btn('CSV para Excel','exportFile(2)')+btn('Imprimir','window.print()')+'</div><small>El QR contiene totales separados por edad, género y discapacidad, folio, inicio, sesión y revisión. Usa solo la última revisión de cada sesión. Si la tableta no tiene internet, importa este QR en el CRM.</small></div>'+panelFoot());
 idle()}
-const panelFoot=()=>'<p class="foot">Los datos se guardan en este navegador. Exporta antes de cambiar de equipo, mover el archivo o borrar datos. El panel se cierra tras 2 minutos de inactividad.</p><p class="foot">Para que siempre abra en pantalla completa y sin internet, en el menú del navegador elige «Instalar app» o «Agregar a pantalla de inicio».</p>';
+const panelFoot=()=>'<div class="box hideprint" id="pantalla"><strong>Pantalla encendida</strong><p>Minutos que la pantalla se mantiene encendida después del último toque. Luego se apaga según el ajuste de la tableta.</p><div class="tabs tres" role="group" aria-label="Pantalla encendida">'+pantallaBtns()+'</div></div><p class="foot">Los datos se guardan en este navegador. Exporta antes de cambiar de equipo, mover el archivo o borrar datos. El panel se cierra tras 2 minutos de inactividad.</p><p class="foot">Para que siempre abra en pantalla completa y sin internet, en el menú del navegador elige «Instalar app» o «Agregar a pantalla de inicio».</p>';
 function sessionState(v,j){
  if(v.rangos==='0-17')return '<p class="note" role="status">Sesión con los rangos de edad anteriores (0 a 17 y 18 a 29). El CRM ya no acepta este QR. Inicia otra sesión para registrar con los rangos nuevos.</p>';
  if(!v.finalizada)return '<div class="actions">'+btn('Finalizar sesión','finishAsk('+j+')','primary')+'</div>';
@@ -2565,11 +2565,13 @@ function fullScreen(){
  if(installed()||document.fullscreenElement||document.webkitFullscreenElement||!req)return;
  try{const p=req.call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{})}catch{}
 }
-// La pantalla se mantiene encendida solo 5 minutos después del último toque; luego manda el ajuste de la tableta.
-const AWAKE_MS=5*60*1000;let awake=null,awakeT;
+// La pantalla se mantiene encendida unos minutos después del último toque (5, 20 o 30, se elige en el panel); luego manda el ajuste de la tableta.
+const AWAKE_OPC=[5,20,30],awakeMin=()=>AWAKE_OPC.includes(data?.pantalla)?data.pantalla:5;let awake=null,awakeT;
+function pantallaBtns(){return AWAKE_OPC.map(m=>'<button aria-pressed="'+(m===awakeMin())+'" class="'+(m===awakeMin()?'primary':'')+'" onclick="setPantalla('+m+')">'+m+' min</button>').join('')}
+function setPantalla(m){if(busy||!AWAKE_OPC.includes(m))return;data.pantalla=m;commit(()=>{if($('pantalla'))$('pantalla').querySelector('.tabs').innerHTML=pantallaBtns();keepAwake();idle()})}
 function sleepOk(){clearTimeout(awakeT);const w=awake;awake=null;if(w)w.release().catch(()=>{})}
 async function keepAwake(){
- clearTimeout(awakeT);if(document.visibilityState!=='visible')return sleepOk();awakeT=setTimeout(sleepOk,AWAKE_MS);
+ clearTimeout(awakeT);if(document.visibilityState!=='visible')return sleepOk();awakeT=setTimeout(sleepOk,awakeMin()*60000);
  try{if(!awake&&document.visibilityState==='visible'&&navigator.wakeLock){awake=await navigator.wakeLock.request('screen');awake.addEventListener('release',()=>{awake=null})}}catch{}
 }
 // Teclado en celulares y tabletas: en pantalla completa el teclado no achica la página y tapa los campos.
