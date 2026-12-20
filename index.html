@@ -2565,8 +2565,11 @@ function fullScreen(){
  if(installed()||document.fullscreenElement||document.webkitFullscreenElement||!req)return;
  try{const p=req.call(d,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{})}catch{}
 }
-let awake=null;
+// La pantalla se mantiene encendida solo 5 minutos después del último toque; luego manda el ajuste de la tableta.
+const AWAKE_MS=5*60*1000;let awake=null,awakeT;
+function sleepOk(){clearTimeout(awakeT);const w=awake;awake=null;if(w)w.release().catch(()=>{})}
 async function keepAwake(){
+ clearTimeout(awakeT);if(document.visibilityState!=='visible')return sleepOk();awakeT=setTimeout(sleepOk,AWAKE_MS);
  try{if(!awake&&document.visibilityState==='visible'&&navigator.wakeLock){awake=await navigator.wakeLock.request('screen');awake.addEventListener('release',()=>{awake=null})}}catch{}
 }
 // Teclado en celulares y tabletas: en pantalla completa el teclado no achica la página y tapa los campos.
@@ -2582,6 +2585,7 @@ window.visualViewport?.addEventListener('resize',()=>verCampo(document.activeEle
 function enterNext(f){const ins=[...f.querySelectorAll('input')];ins.forEach((x,i)=>x.addEventListener('keydown',ev=>{if(ev.key!=='Enter'||i===ins.length-1)return;ev.preventDefault();ins[i+1].focus()}))}
 document.addEventListener('click',ev=>{if(!campo(ev.target))fullScreen();keepAwake()},true);
 document.addEventListener('visibilitychange',keepAwake);
+document.addEventListener('keydown',keepAwake,true);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 app.addEventListener('input',idle);app.addEventListener('pointerdown',()=>{if($('tabs'))idle()})
 function exportFile(k){const v=view,o=summary(v);let contents;if(!k){const c=document.createElement('canvas'),qr=window.currentQR,n=qr.getModuleCount();c.width=c.height=(n+8)*12;const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='black';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*12,(y+4)*12,12,12);const a=document.createElement('a');a.download='Asistencia-'+(o.folio||'SECTEI')+'-'+o.sesion.slice(0,8)+'-r'+o.revision+'.png';a.href=c.toDataURL();a.click();return}else if(k===1)contents=JSON.stringify(o,null,2);else contents='\uFEFF'+[['Folio','Sesion','Inicio UTC','Revision',...keysOf(v).map(x=>'Edad '+x),...genders.map(x=>'Género '+x),...disabs.map(x=>'Discapacidad '+x),...disTypes.map(x=>'Tipo de discapacidad '+x),'Total'],[o.folio,o.sesion,o.inicio,o.revision,...Object.values(o.edades),...Object.values(o.generos),...Object.values(o.discapacidad),...Object.values(o.tiposDiscapacidad),o.total]].map(r=>r.join(',')).join('\r\n');let link=document.createElement('a');link.download='Asistencia-'+(o.folio||'SECTEI')+'-'+o.sesion.slice(0,8)+'-r'+o.revision+['.svg','.json','.csv'][k];link.href=URL.createObjectURL(new Blob([contents],{type:['image/svg+xml','application/json','text/csv;charset=utf-8'][k]}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
