@@ -2435,7 +2435,7 @@ function home(){
  grouped=false;selected=-1;selD=-1;selT=-1;lastG=null;lastD=null;lastT=null;group=[];e=data.events.at(-1);
  // Si la última sesión ya se finalizó, se abre una nueva vacía y la tableta vuelve a la bienvenida.
  if(e.finalizada){data.events.push(eventData('Sesión sin configurar'));return commit(home)}
- if(sinEvento())return draw(head()+'<div class="mode"><b>¡Bienvenido! Regístrate en 3 pasos</b></div><div class="box done" role="status"><h1>Configura el evento</h1><p>Antes de empezar el registro, la persona responsable debe abrir el ⚙ Panel y llenar «Iniciar otro evento o sesión».</p><div class="actions">'+btn('⚙ Ir al panel','login()','primary')+'</div></div><div class="foot">Registro anónimo · Solo se guardan conteos.</div>');
+ if(sinEvento())return draw(head()+'<div class="mode"><b>¡Bienvenido! Regístrate en 3 pasos</b></div><div class="box done" role="status"><h1>Configura el evento</h1><p>Antes de empezar el registro, la persona responsable debe abrir el ⚙ Panel y llenar «Iniciar nuevo evento o sesión».</p><div class="actions">'+btn('⚙ Ir al panel','login()','primary')+'</div></div><div class="foot">Registro anónimo · Solo se guardan conteos.</div>');
  draw(head()+'<div class="mode"><b>¡Bienvenido! Regístrate en 3 pasos</b>'+btn('Registrar grupo','family()','family')+'</div>'+steps()+'<div class="foot">Registro anónimo · Solo se guardan conteos.</div>')
 }
 function single(i){
