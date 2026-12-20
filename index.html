@@ -2374,7 +2374,7 @@ const ageText=labels.map((l,i)=>i===4?'Prefiero no indicar':l+' años');
 let grouped=false;
 function steps(){
  const options=grouped?genders:genders.slice(0,5);
- return '<div class="flow"><section class="step" id="disab" aria-label="Discapacidad"><div class="disrow"><h1 id="dq"><em>1</em> '+(grouped?'¿La persona tiene alguna discapacidad?':'¿Tienes alguna discapacidad?')+'</h1><select id="dsel" aria-labelledby="dq" aria-describedby="who" onchange="chooseT(this.selectedIndex-1)"><option>No / Selecciona cuál</option>'+disTypes.slice(0,9).map(t=>'<option>'+t+'</option>').join('')+'</select></div><p id="who" role="status">Si no, continúa al paso 2.</p></section>'+
+ return '<div class="flow"><section class="step" id="disab" aria-label="Discapacidad"><div class="disrow"><h1 id="dq"><em>1</em> '+(grouped?'¿La persona tiene alguna discapacidad?':'¿Tienes alguna discapacidad?')+'</h1><select id="dsel" aria-labelledby="dq" aria-describedby="who" onchange="chooseT(this.selectedIndex-1)"><option>'+(grouped?'No tiene discapacidad':'No tengo discapacidad')+'</option>'+disTypes.slice(0,9).map(t=>'<option>'+t+'</option>').join('')+'</select></div><p id="who" role="status">'+(grouped?'Si tiene alguna, elige cuál en la lista.':'Si tienes alguna, elige cuál en la lista.')+'</p></section>'+
  '<fieldset class="step current" id="gender" aria-label="Género"><h2><em>2</em> '+(grouped?'Género':'Tu género')+'</h2><p id="ghint">Elige una opción.</p><div class="choices" role="group" aria-label="Género">'+options.map((g,i)=>'<button class="'+(!grouped&&i===4?'quiet':'')+'" aria-pressed="false" onclick="choose('+i+')">'+g+'</button>').join('')+'</div></fieldset>'+
  '<fieldset class="step" id="ages" disabled aria-label="Rango de edad"><h2><em>3</em> '+(grouped?'Edad':'Tu edad')+'</h2><p id="hint" role="status">Ahora elige el género.</p><div class="grid">'+ageText.map((l,i)=>btn(grouped&&i===4?'Sin indicar':l,'single('+i+')',i===4?'age quiet':'age')).join('')+'</div></fieldset></div>'
 }
@@ -2396,7 +2396,7 @@ function sync(){
  $('disab').className='step'+(t?' doneStep':'');
  $('disab').querySelector('em').textContent=t?'✓':'1';
  $('dsel').selectedIndex=selT+1;$('dsel').classList.toggle('chosen',t);
- $('who').textContent=t?'Elegiste: '+disTypes[selT]+'. Para quitarlo, elige «No / Selecciona cuál».':'Si no, continúa al paso 2.';
+ $('who').textContent=t?'Elegiste: '+disTypes[selT]+'. Para quitarlo, elige «'+$('dsel').options[0].text+'».':grouped?'Si tiene alguna, elige cuál en la lista.':'Si tienes alguna, elige cuál en la lista.';
  $('gender').disabled=!ok;
  $('gender').className='step'+(!ok?'':i<0?' current':' doneStep');
  $('gender').querySelector('em').textContent=i<0?'2':'✓';
